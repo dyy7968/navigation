@@ -18,14 +18,15 @@
 
 1. 新增 `config/task_config.yaml`（来自任务共享目录 `/mnt/hgfs/navigation_task`），集中写明地图、初始位姿、坐标系、容差、超时。
 2. 新增 `scripts/send_goal.py`、`scripts/follow_waypoints.py`、`scripts/export_tf.py` 及诊断/会话脚本；这些是任务客户端与记录工具，不改动上游导航模块。
-3. 为适配本机软件渲染：
-   - `pb2025_robot_description/resource/xmacro/simulation_robot.sdf.xmacro` 中 mid360 采样从 1875 降到 375、频率从 20 降到 5，工业相机停用，rplidar 降频；
-   - `pb2025_nav_bringup/config/simulation/nav2_params.yaml` 中 `ign_sim_pointcloud_tool.horizon_scan` 改为 375，`small_gicp_relocalization.max_dist_sq` 改为 0.0001；
-   - `pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 使用最小先验点云（仅用于固定 `map→odom = init_pose`，因为官方 115.6MB PCD 未随仓库分发且 FlowUs 下载在本环境不可用）；
-   - `rmu_gazebo_simulator/.../simple_competition_1v1.py` 补 `#!/usr/bin/env python3`，避免裁判脚本 `Exec format error`；
+3. 原软件渲染适配已按 GPU 复跑要求恢复：
+   - `pb2025_robot_description/resource/xmacro/simulation_robot.sdf.xmacro` 已还原上游配置（livox `20 Hz / 1875`、rplidar `10 Hz / 400`、工业相机启用）；
+   - `pb2025_nav_bringup/config/simulation/nav2_params.yaml` 已还原 `ign_sim_pointcloud_tool.horizon_scan: 1875`、`small_gicp_relocalization.max_dist_sq: 3.0`；
+   - `run_task1_session.sh` 已移除 `LIBGL_ALWAYS_SOFTWARE=1`；
+   - 仅剩 `pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 仍缺失：原最小占位点云已改名为 `rmuc_2025.pcd.placeholder`，需放入官方 115.6 MB 的 `rmuc_2025.pcd` 后才能做真实重定位；
+   - `rmu_gazebo_simulator/.../simple_competition_1v1.py` 保留 `#!/usr/bin/env python3` 与可执行权限（上游脚本缺 shebang 的修复，与渲染无关）；
    - 额外克隆 `gezp/xmacro` 到 `~/ros_ws/src/xmacro`，启动时加入 `PYTHONPATH`。
 
-> 若有 GPU 且能下载官方 `rmuc_2025.pcd`，应恢复上述仿真降采样与 PCD 替换，使用上游原参数复跑。
+> GPU 环境运行前仍需放入官方 `rmuc_2025.pcd`，并按第 1 节命令重新编译受影响包（已编译过，换 PCD 后无需再编译）。
 
 ## 2. 配置原文
 
@@ -86,7 +87,6 @@ free_thresh: 0.25
 ```bash
 export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
 export DISPLAY=:0
-export LIBGL_ALWAYS_SOFTWARE=1
 export PYTHONPATH=/home/dai/ros_ws/src/xmacro:/home/dai/ros_ws/src/sdformat_tools:$PYTHONPATH
 source /opt/ros/humble/setup.bash
 source /home/dai/ros_ws/install/setup.bash
@@ -168,10 +168,10 @@ clock sim time: 191.703 -> 200.788
 
 ## 5. 当前状态与待办
 
-- 已解决：编译依赖、xmacro 缺失、Gazebo 默认暂停、软件渲染下 GPU 雷达过重、TF 树断开（现无 `Timed out waiting for transform`）。
-- 未解决：机器人从 `(0,0)` 出发后未在 60 s 内到达 `(5,0)`，动作结果为 `TIMEOUT`；`stop_pose`/误差为空，不满足验收。
-- 根因判断：本机没有 GPU，且官方先验 PCD 未随仓库分发；当前用最小 PCD 固定 `map→odom`，只能打通链路，不能保证与真实地图/传感器对齐。需要在有 GPU 且能下载官方 `rmuc_2025.pcd` 的机器上恢复上游参数后复跑。
-- `send_goal.py` 的超时判断已改为墙钟（`time.monotonic`），复跑时会严格按 60 s 超时退出，不再出现记录 204 s 的情况。
+- 已完成 GPU 复跑前的配置恢复：xmacro 传感器参数、`horizon_scan`、`max_dist_sq` 全部回到上游值，脚本去掉软件渲染强制项，并已重新编译 `pb2025_robot_description`、`pb2025_nav_bringup`（exit 0）。最小占位 PCD 已改名为 `rmuc_2025.pcd.placeholder`，避免被误当作先验地图加载。
+- 唯一未解决：官方 `rmuc_2025.pcd` 仍未获取（仓库不含、本机与 FlowUs/Release 均无可用下载）。放入 `~/ros_ws/src/pb2025_sentry_nav/pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 后即可在 GPU 机器上复跑。
+- 上次实测在无 GPU + 占位点云条件下为 `TIMEOUT`；`send_goal.py` 超时判断已改为墙钟（`time.monotonic`），复跑时会严格按 60 s 超时退出。
+- 若 GPU 环境直接运行 `run_task1_session.sh`，建议同时确认 `DISPLAY`（有桌面时）或无头模式适配，并观察 `small_gicp_relocalization` 是否正确加载官方 PCD。
 
 ## 6. 目录结构
 

@@ -6,7 +6,7 @@ export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
 export DISPLAY=:0
 export PYTHONPATH=/home/dai/ros_ws/src/xmacro:/home/dai/ros_ws/src/sdformat_tools:$PYTHONPATH
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-export LIBGL_ALWAYS_SOFTWARE=1
+# GPU environment: do not force software rendering (LIBGL_ALWAYS_SOFTWARE removed)
 
 source /opt/ros/humble/setup.bash
 source /home/dai/ros_ws/install/setup.bash
