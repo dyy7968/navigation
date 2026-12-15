@@ -22,11 +22,11 @@
    - `pb2025_robot_description/resource/xmacro/simulation_robot.sdf.xmacro` 已还原上游配置（livox `20 Hz / 1875`、rplidar `10 Hz / 400`、工业相机启用）；
    - `pb2025_nav_bringup/config/simulation/nav2_params.yaml` 已还原 `ign_sim_pointcloud_tool.horizon_scan: 1875`、`small_gicp_relocalization.max_dist_sq: 3.0`；
    - `run_task1_session.sh` 已移除 `LIBGL_ALWAYS_SOFTWARE=1`；
-   - 仅剩 `pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 仍缺失：原最小占位点云已改名为 `rmuc_2025.pcd.placeholder`，需放入官方 115.6 MB 的 `rmuc_2025.pcd` 后才能做真实重定位；
+   - 官方先验点云 `pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 已从上游镜像 `ghcr.io/smbu-polarbear-robotics-team/pb2025_sentry_nav:1.3.2` 的构建层中提取并放回（3,787,687 点，121,206,237 字节，SHA-256 `5e1bda92eacc6bc338b278a7032dfa49cc1a8eb1d1fee83d09d1d726750d717d`），最小占位点云已删除；
    - `rmu_gazebo_simulator/.../simple_competition_1v1.py` 保留 `#!/usr/bin/env python3` 与可执行权限（上游脚本缺 shebang 的修复，与渲染无关）；
    - 额外克隆 `gezp/xmacro` 到 `~/ros_ws/src/xmacro`，启动时加入 `PYTHONPATH`。
 
-> GPU 环境运行前仍需放入官方 `rmuc_2025.pcd`，并按第 1 节命令重新编译受影响包（已编译过，换 PCD 后无需再编译）。
+> 官方 PCD 与上游配置均已就位，后续只需在带 GPU 的环境直接启动运行。
 
 ## 2. 配置原文
 
@@ -168,10 +168,10 @@ clock sim time: 191.703 -> 200.788
 
 ## 5. 当前状态与待办
 
-- 已完成 GPU 复跑前的配置恢复：xmacro 传感器参数、`horizon_scan`、`max_dist_sq` 全部回到上游值，脚本去掉软件渲染强制项，并已重新编译 `pb2025_robot_description`、`pb2025_nav_bringup`（exit 0）。最小占位 PCD 已改名为 `rmuc_2025.pcd.placeholder`，避免被误当作先验地图加载。
-- 唯一未解决：官方 `rmuc_2025.pcd` 仍未获取（仓库不含、本机与 FlowUs/Release 均无可用下载）。放入 `~/ros_ws/src/pb2025_sentry_nav/pb2025_nav_bringup/pcd/simulation/rmuc_2025.pcd` 后即可在 GPU 机器上复跑。
-- 上次实测在无 GPU + 占位点云条件下为 `TIMEOUT`；`send_goal.py` 超时判断已改为墙钟（`time.monotonic`），复跑时会严格按 60 s 超时退出。
-- 若 GPU 环境直接运行 `run_task1_session.sh`，建议同时确认 `DISPLAY`（有桌面时）或无头模式适配，并观察 `small_gicp_relocalization` 是否正确加载官方 PCD。
+- 已完成 GPU 复跑前的配置恢复：xmacro 传感器参数、`horizon_scan`、`max_dist_sq` 全部回到上游值，脚本去掉软件渲染强制项，并已重新编译 `pb2025_robot_description`、`pb2025_nav_bringup`（exit 0）。
+- 官方 `rmuc_2025.pcd` 已获取并验证：从 `ghcr.io/smbu-polarbear-robotics-team/pb2025_sentry_nav:1.3.2` 镜像历史中的 `gdown` 步骤得知 Google Drive 下载地址，因本机无法直连 Drive，改为拉取镜像中对应的构建层提取；`small_gicp_relocalization` 日志确认 `Loaded global map with 3787687 points`。
+- 本机实测（无 `/dev/dri`，纯软件渲染）恢复全量上游配置后，Gazebo 与相机/雷达传感器启动成功、导航栈加载官方点云成功，但传感器重负载下 `point_lio` 无里程计输出、`gimbal_yaw_fake↔odom` TF 未连通，未进入导航；已在 3m44s 时手动停止，避免内存耗尽。需要带 GPU 的机器复跑任务一。
+- `send_goal.py` 超时判断已改为墙钟（`time.monotonic`），在 GPU 环境复跑时会严格按 60 s 超时退出。
 
 ## 6. 目录结构
 
