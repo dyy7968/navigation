@@ -16,27 +16,29 @@ NAV_LOG=/tmp/new_nav.log
 UNPAUSE_LOG=/tmp/new_unpause.log
 
 cleanup_all() {
-  pkill -f 'rm_navigation_simulation_launch.py' 2>/dev/null || true
-  pkill -f 'bringup_sim.launch.py' 2>/dev/null || true
-  pkill -f 'ign gazebo' 2>/dev/null || true
-  pkill -f 'component_container_isolated' 2>/dev/null || true
-  pkill -f 'pointlio_mapping' 2>/dev/null || true
-  pkill -f 'wait_for_localization' 2>/dev/null || true
-  pkill -f 'ros_gz_sim' 2>/dev/null || true
-  pkill -f 'parameter_bridge' 2>/dev/null || true
-  pkill -f 'robot_state_publisher' 2>/dev/null || true
-  pkill -f 'simple_competition_1v1' 2>/dev/null || true
+  local patterns='rm_navigation_simulation_launch.py|bringup_sim.launch.py|ign gazebo|ign-gazebo|ign_sim_pointcloud_tool|terrainAnalysis|component_container_isolated|pointlio_mapping|wait_for_localization|ros_gz_sim|parameter_bridge|robot_state_publisher|simple_competition_1v1|rviz_launch.py|pose_bridge|rfid_bridge'
+  pkill -TERM -f "$patterns" 2>/dev/null || true
   pkill -x rviz2 2>/dev/null || true
-  pkill -f 'rviz_launch.py' 2>/dev/null || true
-  sleep 3
+  sleep 2
+  # Escalate: software-rendered Gazebo and nav containers can ignore SIGTERM.
+  pkill -KILL -f "$patterns" 2>/dev/null || true
+  pkill -KILL -x rviz2 2>/dev/null || true
+  for _ in $(seq 1 10); do
+    if ! pgrep -f "$patterns" >/dev/null 2>&1; then
+      break
+    fi
+    pkill -KILL -f "$patterns" 2>/dev/null || true
+    sleep 1
+  done
+  sleep 1
   rm -f /dev/shm/fastrtps_* 2>/dev/null || true
 }
 
 cleanup_sim_only() {
-  pkill -f 'bringup_sim.launch.py' 2>/dev/null || true
-  pkill -f 'ign gazebo' 2>/dev/null || true
-  pkill -f 'robot_state_publisher' 2>/dev/null || true
+  pkill -TERM -f 'bringup_sim.launch.py|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher' 2>/dev/null || true
   sleep 2
+  pkill -KILL -f 'bringup_sim.launch.py|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher' 2>/dev/null || true
+  sleep 1
 }
 
 USE_RVIZ=False
