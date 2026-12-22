@@ -1,0 +1,153 @@
+#!/bin/bash
+# Start Gazebo simulation + Nav2 and wait until localization is ready.
+# Handles stale processes, Gazebo startup crashes and default-paused world.
+
+export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
+export DISPLAY=:0
+export LIBGL_ALWAYS_SOFTWARE=1
+export PYTHONPATH=/home/dai/ros_ws/src/xmacro:/home/dai/ros_ws/src/sdformat_tools:$PYTHONPATH
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+
+source /opt/ros/humble/setup.bash
+source /home/dai/ros_ws/install/setup.bash
+
+SIM_LOG=/tmp/new_sim.log
+NAV_LOG=/tmp/new_nav.log
+UNPAUSE_LOG=/tmp/new_unpause.log
+
+cleanup_all() {
+  pkill -f 'rm_navigation_simulation_launch.py' 2>/dev/null || true
+  pkill -f 'bringup_sim.launch.py' 2>/dev/null || true
+  pkill -f 'ign gazebo' 2>/dev/null || true
+  pkill -f 'component_container_isolated' 2>/dev/null || true
+  pkill -f 'pointlio_mapping' 2>/dev/null || true
+  pkill -f 'wait_for_localization' 2>/dev/null || true
+  pkill -f 'ros_gz_sim' 2>/dev/null || true
+  pkill -f 'parameter_bridge' 2>/dev/null || true
+  pkill -f 'robot_state_publisher' 2>/dev/null || true
+  pkill -f 'simple_competition_1v1' 2>/dev/null || true
+  sleep 3
+  rm -f /dev/shm/fastrtps_* 2>/dev/null || true
+}
+
+cleanup_sim_only() {
+  pkill -f 'bringup_sim.launch.py' 2>/dev/null || true
+  pkill -f 'ign gazebo' 2>/dev/null || true
+  pkill -f 'robot_state_publisher' 2>/dev/null || true
+  sleep 2
+}
+
+if [ "${1:-}" = "--stop" ]; then
+  cleanup_all
+  echo "simulation/navigation processes stopped."
+  exit 0
+fi
+
+cleanup_all
+rm -f "$SIM_LOG" "$NAV_LOG" "$UNPAUSE_LOG" /tmp/new_sim.pid /tmp/new_nav.pid
+
+echo "[1/4] starting Gazebo simulation ..."
+sim_ok=0
+for attempt in 1 2 3; do
+  rm -f "$SIM_LOG" "$UNPAUSE_LOG"
+  nohup ros2 launch rmu_gazebo_simulator bringup_sim.launch.py > "$SIM_LOG" 2>&1 &
+  SIM_PID=$!
+  echo "$SIM_PID" > /tmp/new_sim.pid
+
+  topic_ok=0
+  for _ in $(seq 1 45); do
+    if grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
+      break
+    fi
+    if timeout 5 ros2 topic list 2>/dev/null | grep -q '^/red_standard_robot1/livox/lidar$'; then
+      topic_ok=1
+      break
+    fi
+    sleep 1
+  done
+
+  if [ "$topic_ok" -ne 1 ] || grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
+    echo "      attempt $attempt failed (sensor/topic startup)"
+    cleanup_sim_only
+    continue
+  fi
+
+  # Give Gazebo sensors/render threads time to settle before unpausing.
+  sleep 8
+  if grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
+    echo "      attempt $attempt failed (Gazebo render thread crashed)"
+    cleanup_sim_only
+    continue
+  fi
+
+  unpaused=0
+  for _ in $(seq 1 10); do
+    ign service -s /world/default/control \
+      --reqtype ignition.msgs.WorldControl \
+      --reptype ignition.msgs.Boolean \
+      --timeout 30000 --req 'pause: false' > "$UNPAUSE_LOG" 2>&1 || true
+    if grep -q 'data: true' "$UNPAUSE_LOG" 2>/dev/null; then
+      unpaused=1
+      break
+    fi
+    sleep 2
+  done
+
+  if [ "$unpaused" -eq 1 ] && ! grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
+    sim_ok=1
+    break
+  fi
+  echo "      attempt $attempt failed (unpause/render check)"
+  cleanup_sim_only
+done
+
+if [ "$sim_ok" -ne 1 ]; then
+  echo "[ERROR] Gazebo simulation failed to start after 3 attempts."
+  echo "----- $SIM_LOG (tail) -----"
+  tail -15 "$SIM_LOG" 2>/dev/null
+  exit 1
+fi
+echo "[sensor ready] [sim alive] [unpaused]"
+
+echo "[2/4] starting Nav2 navigation stack ..."
+rm -f "$NAV_LOG"
+nohup ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py \
+  world:=rmuc_2025 slam:=False use_rviz:=False > "$NAV_LOG" 2>&1 &
+NAV_PID=$!
+echo "$NAV_PID" > /tmp/new_nav.pid
+
+action_ok=0
+for _ in $(seq 1 120); do
+  if timeout 5 ros2 action list 2>/dev/null | grep -q '^/red_standard_robot1/navigate_to_pose$'; then
+    action_ok=1
+    break
+  fi
+  sleep 1
+done
+if [ "$action_ok" -ne 1 ]; then
+  echo "[ERROR] Nav2 navigate_to_pose action did not appear."
+  tail -15 "$NAV_LOG" 2>/dev/null
+  exit 1
+fi
+echo "[navigation action ready]"
+
+echo "[3/4] waiting for localization (cloud_registered + map->odom TF) ..."
+if /usr/bin/python3 /home/dai/navigation_task/scripts/wait_for_localization.py \
+  --namespace red_standard_robot1 --timeout 180 \
+  > /tmp/new_localization_wait.log 2>&1; then
+  WLOG=$(cat /tmp/new_localization_wait.log)
+  echo "$WLOG"
+  if ! echo "$WLOG" | grep -q 'localization ready'; then
+    echo "[ERROR] localization not ready."
+    tail -10 "$NAV_LOG" 2>/dev/null
+    exit 1
+  fi
+else
+  echo "[ERROR] wait_for_localization.py failed."
+  cat /tmp/new_localization_wait.log 2>/dev/null
+  exit 1
+fi
+
+echo "[4/4] stack is running. Keep this terminal open."
+echo "      sim PID=$(cat /tmp/new_sim.pid)  nav PID=$(cat /tmp/new_nav.pid)"
+echo "      next: send the new goal (3.6, -4.1, yaw 0.0)"
