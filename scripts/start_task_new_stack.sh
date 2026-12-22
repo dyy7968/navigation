@@ -16,7 +16,7 @@ NAV_LOG=/tmp/new_nav.log
 UNPAUSE_LOG=/tmp/new_unpause.log
 
 cleanup_all() {
-  local patterns='rm_navigation_simulation_launch.py|bringup_sim.launch.py|ign gazebo|ign-gazebo|ign_sim_pointcloud_tool|terrainAnalysis|component_container_isolated|pointlio_mapping|wait_for_localization|ros_gz_sim|parameter_bridge|robot_state_publisher|simple_competition_1v1|rviz_launch.py|pose_bridge|rfid_bridge'
+  local patterns='rm_navigation_simulation_launch.py|bringup_sim.launch.py|ros2 launch|ign gazebo|ign-gazebo|ign_sim_pointcloud_tool|terrainAnalysis|component_container_isolated|pointlio_mapping|wait_for_localization|ros_gz_sim|parameter_bridge|robot_state_publisher|simple_competition_1v1|rviz_launch.py|pose_bridge|rfid_bridge|rmua19_robot_base|joy_node|pb_teleop_twist_joy_node'
   pkill -TERM -f "$patterns" 2>/dev/null || true
   pkill -x rviz2 2>/dev/null || true
   sleep 2
@@ -35,9 +35,9 @@ cleanup_all() {
 }
 
 cleanup_sim_only() {
-  pkill -TERM -f 'bringup_sim.launch.py|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher' 2>/dev/null || true
+  pkill -TERM -f 'bringup_sim.launch.py|ros2 launch|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher|rmua19_robot_base' 2>/dev/null || true
   sleep 2
-  pkill -KILL -f 'bringup_sim.launch.py|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher' 2>/dev/null || true
+  pkill -KILL -f 'bringup_sim.launch.py|ros2 launch|ign gazebo|ign-gazebo|ros_gz_sim|parameter_bridge|robot_state_publisher|rmua19_robot_base' 2>/dev/null || true
   sleep 1
 }
 
@@ -185,7 +185,7 @@ fi
 echo "[4/4] waiting for Nav2 lifecycle activation ..."
 lifecycle_ok=0
 for _ in $(seq 1 90); do
-  if grep -q 'lifecycle_manager_navigation\]: Managed nodes are active' "$NAV_LOG" 2>/dev/null; then
+  if grep -qE 'lifecycle_manager_navigation.*Managed nodes are active' "$NAV_LOG" 2>/dev/null; then
     lifecycle_ok=1
     break
   fi

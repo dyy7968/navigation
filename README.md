@@ -298,3 +298,10 @@ navigation_task/
     ├── simulation_robot.before.sdf.xmacro
     └── simulation_robot.after.sdf.xmacro
 ```
+
+## 自动看门狗（可选）
+- 启动：`systemd-run --user --wait --collect /bin/bash -c 'exec /home/dai/navigation_task/scripts/watch_task_new_stack.sh'`
+- 或前台运行：`~/navigation_task/scripts/watch_task_new_stack.sh`
+- 停止：`touch /tmp/task_watchdog.stop`
+- 日志：`/tmp/task_watchdog.log`、`/tmp/task_watchdog_stack.log`，当前健康快照：`/tmp/task_watchdog_health.log`
+- 行为：每 8 秒探测 `/clock`、`cloud_registered` 和 `fake_vel_transform.init_spin_speed`；连续 2 次异常则 `--stop` 后自动重启整套仿真+导航并等待定位与 Nav2 生命周期激活。
