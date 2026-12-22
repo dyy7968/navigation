@@ -180,24 +180,32 @@ else
   exit 1
 fi
 
-echo "[4/4] checking nav nodes and spin parameter ..."
-spin_ok=0
-for _ in $(seq 1 10); do
-  spin_val=$(timeout 5 ros2 param get /red_standard_robot1/fake_vel_transform init_spin_speed 2>/dev/null || true)
-  if echo "$spin_val" | grep -q '0\.0'; then
-    spin_ok=1
+echo "[4/4] waiting for Nav2 lifecycle activation ..."
+lifecycle_ok=0
+for _ in $(seq 1 90); do
+  if grep -q 'lifecycle_manager_navigation\]: Managed nodes are active' "$NAV_LOG" 2>/dev/null; then
+    lifecycle_ok=1
     break
   fi
   sleep 1
 done
-if [ "$spin_ok" -ne 1 ]; then
-  echo "[ERROR] fake_vel_transform node missing or init_spin_speed != 0.0."
-  echo "        last param output: ${spin_val:-<empty>}"
+if [ "$lifecycle_ok" -ne 1 ]; then
+  echo "[ERROR] Nav2 managed nodes did not become active."
   tail -10 "$NAV_LOG" 2>/dev/null
   cleanup_all
   exit 1
 fi
-echo "      fake_vel_transform init_spin_speed = 0.0"
+
+echo "[4/4] checking fake_vel_transform init_spin_speed ..."
+if /usr/bin/python3 /home/dai/navigation_task/scripts/check_spin_param.py \
+  --namespace red_standard_robot1 --timeout 25; then
+  echo "      fake_vel_transform init_spin_speed = 0.0"
+else
+  rc=$?
+  echo "[ERROR] fake_vel_transform check failed (rc=$rc)."
+  cleanup_all
+  exit 1
+fi
 
 if [ "$USE_RVIZ" = "True" ]; then
   echo "[info] starting RViz (independent from Nav2 launch) ..."

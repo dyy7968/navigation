@@ -25,7 +25,12 @@ else
 fi
 
 echo "=== 3. fake_vel_transform init_spin_speed ==="
-timeout 5 ros2 param get /red_standard_robot1/fake_vel_transform init_spin_speed 2>&1 | sed 's/^/  /'
+if /usr/bin/python3 /home/dai/navigation_task/scripts/check_spin_param.py \
+  --namespace red_standard_robot1 --timeout 8 >/dev/null 2>&1; then
+  echo "  [OK] init_spin_speed = 0.0"
+else
+  echo "  [WARN] fake_vel_transform missing or init_spin_speed != 0.0"
+fi
 
 echo "=== 4. simulation clock / lidar ==="
 if timeout 4 ros2 topic echo /clock --once >/dev/null 2>&1; then
