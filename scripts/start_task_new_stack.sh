@@ -26,6 +26,8 @@ cleanup_all() {
   pkill -f 'parameter_bridge' 2>/dev/null || true
   pkill -f 'robot_state_publisher' 2>/dev/null || true
   pkill -f 'simple_competition_1v1' 2>/dev/null || true
+  pkill -x rviz2 2>/dev/null || true
+  pkill -f 'rviz_launch.py' 2>/dev/null || true
   sleep 3
   rm -f /dev/shm/fastrtps_* 2>/dev/null || true
 }
