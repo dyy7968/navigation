@@ -56,10 +56,10 @@ for attempt in 1 2 3; do
 
   topic_ok=0
   for _ in $(seq 1 45); do
-    if grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
+    if grep -q 'Segmentation fault\|process has died' "$SIM_LOG" 2>/dev/null; then
       break
     fi
-    if timeout 5 ros2 topic list 2>/dev/null | grep -q '^/red_standard_robot1/livox/lidar$'; then
+    if grep -q 'OK creation of entity' "$SIM_LOG" 2>/dev/null; then
       topic_ok=1
       break
     fi
@@ -118,7 +118,7 @@ echo "$NAV_PID" > /tmp/new_nav.pid
 
 action_ok=0
 for _ in $(seq 1 120); do
-  if timeout 5 ros2 action list 2>/dev/null | grep -q '^/red_standard_robot1/navigate_to_pose$'; then
+  if timeout 2 ros2 action list 2>/dev/null | grep -q '^/red_standard_robot1/navigate_to_pose$'; then
     action_ok=1
     break
   fi
