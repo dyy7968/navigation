@@ -37,6 +37,12 @@ class Waiter(Node):
                 rclpy.time.Time(),
                 timeout=Duration(seconds=0.1),
             )
+            self.tf_buffer.lookup_transform(
+                "odom",
+                "gimbal_yaw_fake",
+                rclpy.time.Time(),
+                timeout=Duration(seconds=0.1),
+            )
             return True
         except Exception:
             return False

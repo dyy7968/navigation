@@ -104,12 +104,24 @@ for attempt in 1 2 3; do
   done
 
   if [ "$unpaused" -eq 1 ] && ! grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
-    if /usr/bin/python3 /home/dai/navigation_task/scripts/check_tf_ready.py \
+    clock_ok=0
+    for _ in $(seq 1 5); do
+      if /usr/bin/python3 /home/dai/navigation_task/scripts/check_sim_clock.py --timeout 8; then
+        clock_ok=1
+        break
+      fi
+      ign service -s /world/default/control \
+        --reqtype ignition.msgs.WorldControl \
+        --reptype ignition.msgs.Boolean \
+        --timeout 10000 --req 'pause: false' > /dev/null 2>&1 || true
+      sleep 1
+    done
+    if [ "$clock_ok" -eq 1 ] && /usr/bin/python3 /home/dai/navigation_task/scripts/check_tf_ready.py \
       --namespace red_standard_robot1 --frame base_footprint --timeout 15; then
       sim_ok=1
       break
     fi
-    echo "      attempt $attempt failed (robot TF missing)"
+    echo "      attempt $attempt failed (clock/TF check)"
   else
     echo "      attempt $attempt failed (unpause/render check)"
   fi
