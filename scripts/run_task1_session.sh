@@ -6,7 +6,7 @@ export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
 export DISPLAY=:0
 export PYTHONPATH=/home/dai/ros_ws/src/xmacro:/home/dai/ros_ws/src/sdformat_tools:$PYTHONPATH
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-# GPU environment: do not force software rendering (LIBGL_ALWAYS_SOFTWARE removed)
+export LIBGL_ALWAYS_SOFTWARE=1
 
 source /opt/ros/humble/setup.bash
 source /home/dai/ros_ws/install/setup.bash
@@ -22,10 +22,16 @@ for _ in $(seq 1 60); do
 done
 sleep 5
 
-ign service -s /world/default/control \
-  --reqtype ignition.msgs.WorldControl \
-  --reptype ignition.msgs.Boolean \
-  --timeout 5000 --req 'pause: false' > /tmp/gz_unpause.log 2>&1 || true
+for _ in $(seq 1 15); do
+  ign service -s /world/default/control \
+    --reqtype ignition.msgs.WorldControl \
+    --reptype ignition.msgs.Boolean \
+    --timeout 30000 --req 'pause: false' > /tmp/gz_unpause.log 2>&1 || true
+  if grep -q 'data: true' /tmp/gz_unpause.log 2>/dev/null; then
+    break
+  fi
+  sleep 2
+done
 
 ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py \
   world:=rmuc_2025 slam:=False use_rviz:=False > /tmp/sim_nav.log 2>&1 &

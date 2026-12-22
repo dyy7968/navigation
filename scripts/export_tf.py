@@ -7,6 +7,7 @@ import time
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from tf2_msgs.msg import TFMessage
 
 
@@ -17,10 +18,19 @@ class TFExporter(Node):
         self.deadline = time.monotonic() + duration
         ns = namespace.strip("/")
         self.create_subscription(
-            TFMessage, f"/{ns}/tf", lambda msg: self._callback(msg, False), 20
+            TFMessage, f"/{ns}/tf", lambda msg: self._callback(msg, False), 100
+        )
+        # tf_static uses transient-local durability so late subscribers receive it
+        static_qos = QoSProfile(
+            depth=100,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
         )
         self.create_subscription(
-            TFMessage, f"/{ns}/tf_static", lambda msg: self._callback(msg, True), 20
+            TFMessage,
+            f"/{ns}/tf_static",
+            lambda msg: self._callback(msg, True),
+            static_qos,
         )
 
     def _callback(self, msg: TFMessage, static: bool):

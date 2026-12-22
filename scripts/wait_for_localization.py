@@ -9,7 +9,8 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.qos import QoSPresetProfiles
 from sensor_msgs.msg import PointCloud2
-from tf2_ros import Buffer, TransformListener
+from tf2_ros import Buffer
+from tf_utils import NamespacedTFListener
 
 
 class Waiter(Node):
@@ -18,12 +19,12 @@ class Waiter(Node):
         self.deadline = time.monotonic() + duration
         self.cloud_seen = False
         self.tf_buffer = Buffer(cache_time=Duration(seconds=10.0))
-        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.tf_listener = NamespacedTFListener(self, self.tf_buffer, namespace)
         self.create_subscription(
             PointCloud2,
             f"/{namespace}/cloud_registered",
             lambda msg: setattr(self, "cloud_seen", True),
-            QoSPresetProfiles.SYSTEM_DEFAULT.value,
+            QoSPresetProfiles.SENSOR_DATA.value,
         )
 
     def ready(self) -> bool:

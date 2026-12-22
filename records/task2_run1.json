@@ -1,0 +1,18 @@
+{
+  "target_xyyaw": [
+    5.0,
+    0.0,
+    0.0
+  ],
+  "goal_frame": "map",
+  "measured_frame": "gimbal_yaw_fake",
+  "stop_pose": [
+    4.887851282533698,
+    0.0024542844840152907,
+    0.0052795468066041615
+  ],
+  "position_error_m": 0.1122,
+  "yaw_error_rad": 0.0053,
+  "elapsed_s": 14.708,
+  "result": "SUCCEEDED"
+}

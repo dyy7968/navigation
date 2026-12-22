@@ -16,6 +16,7 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 import tf2_ros
+from tf_utils import NamespacedTFListener
 
 
 def yaw_from_quaternion(q) -> float:
@@ -43,7 +44,7 @@ class WaypointRunner(Node):
         self.client = ActionClient(self, FollowWaypoints, f"/{ns}/follow_waypoints")
         self.stop_pub = self.create_publisher(Twist, f"/{ns}/cmd_vel", 10)
         self.tf_buffer = tf2_ros.Buffer(cache_time=Duration(seconds=10.0))
-        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        self.tf_listener = NamespacedTFListener(self, self.tf_buffer, namespace)
         self.records = {}
         self.recorded = set()
         self.current_waypoint = 0
@@ -68,9 +69,9 @@ class WaypointRunner(Node):
         idx = int(msg.feedback.current_waypoint)
         if idx > self.current_waypoint:
             for i in range(self.current_waypoint, min(idx, len(self.targets))):
-                self._record_waypoint(i, "SUCCEEDED", now_s(self) - self.waypoint_start)
+                self._record_waypoint(i, "SUCCEEDED", time.monotonic() - self.waypoint_start)
             self.current_waypoint = min(idx, len(self.targets))
-            self.waypoint_start = now_s(self)
+            self.waypoint_start = time.monotonic()
 
     def _record_waypoint(self, index: int, result: str, elapsed: float):
         if index in self.recorded or index >= len(self.targets):
@@ -118,9 +119,9 @@ class WaypointRunner(Node):
             pose.pose.position.y = y
             pose.pose.position.z = 0.0
             pose.pose.orientation.w = 1.0
-            goal.waypoints.append(pose)
+            goal.poses.append(pose)
 
-        total_start = now_s(self)
+        total_start = time.monotonic()
         self.waypoint_start = total_start
         goal_future = self.client.send_goal_async(goal, self.feedback_callback)
         while not goal_future.done() and rclpy.ok():
@@ -139,26 +140,33 @@ class WaypointRunner(Node):
         while rclpy.ok():
             rclpy.spin_once(self, timeout_sec=0.1)
             if result_future.done():
-                status = goal_handle.status
+                status = result_future.result().status
                 status_label = {
                     GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED",
                     GoalStatus.STATUS_CANCELED: "CANCELED",
                     GoalStatus.STATUS_ABORTED: "FAILED",
                 }.get(status, "UNKNOWN")
                 break
-            if now_s(self) - self.waypoint_start > timeout_s:
+            if time.monotonic() - self.waypoint_start > timeout_s:
                 timed_out_index = min(self.current_waypoint, len(self.targets) - 1)
                 self._record_waypoint(
-                    timed_out_index, "TIMEOUT", now_s(self) - self.waypoint_start
+                    timed_out_index, "TIMEOUT", time.monotonic() - self.waypoint_start
                 )
-                goal_handle.cancel_goal_async()
+                cancel_future = goal_handle.cancel_goal_async()
+                cancel_deadline = time.monotonic() + 3.0
+                while (
+                    not cancel_future.done()
+                    and time.monotonic() < cancel_deadline
+                    and rclpy.ok()
+                ):
+                    rclpy.spin_once(self, timeout_sec=0.05)
                 self.stop_robot()
                 break
 
         if status_label == "SUCCEEDED":
             for i in range(self.current_waypoint, len(self.targets)):
                 self._record_waypoint(
-                    i, "SUCCEEDED", now_s(self) - self.waypoint_start
+                    i, "SUCCEEDED", time.monotonic() - self.waypoint_start
                 )
             route_result = "COMPLETED"
             failure_index = None
@@ -167,12 +175,12 @@ class WaypointRunner(Node):
             failure_index = timed_out_index
         else:
             idx = min(self.current_waypoint, len(self.targets) - 1)
-            self._record_waypoint(idx, status_label, now_s(self) - self.waypoint_start)
+            self._record_waypoint(idx, status_label, time.monotonic() - self.waypoint_start)
             self.stop_robot()
             route_result = "PARTIAL"
             failure_index = idx
 
-        return self._summary(route_result, failure_index, now_s(self) - total_start)
+        return self._summary(route_result, failure_index, time.monotonic() - total_start)
 
     def _summary(self, route_result, failure_index, elapsed_total=0.0) -> dict:
         return {

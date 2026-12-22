@@ -16,6 +16,7 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 import tf2_ros
+from tf_utils import NamespacedTFListener
 
 
 def yaw_from_quaternion(q) -> float:
@@ -41,7 +42,7 @@ class GoalRunner(Node):
         ns = namespace.strip("/")
         self.client = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.tf_buffer = tf2_ros.Buffer(cache_time=Duration(seconds=10.0))
-        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        self.tf_listener = NamespacedTFListener(self, self.tf_buffer, namespace)
 
     def lookup_pose(self, target_frame: str, source_frame: str):
         deadline = time.monotonic() + 2.0
@@ -83,7 +84,7 @@ class GoalRunner(Node):
         while rclpy.ok():
             rclpy.spin_once(self, timeout_sec=0.1)
             if result_future.done():
-                status = goal_handle.status
+                status = result_future.result().status
                 result_label = {
                     GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED",
                     GoalStatus.STATUS_CANCELED: "CANCELED",
