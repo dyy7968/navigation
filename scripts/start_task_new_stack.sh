@@ -104,10 +104,15 @@ for attempt in 1 2 3; do
   done
 
   if [ "$unpaused" -eq 1 ] && ! grep -q 'Segmentation fault' "$SIM_LOG" 2>/dev/null; then
-    sim_ok=1
-    break
+    if /usr/bin/python3 /home/dai/navigation_task/scripts/check_tf_ready.py \
+      --namespace red_standard_robot1 --frame base_footprint --timeout 15; then
+      sim_ok=1
+      break
+    fi
+    echo "      attempt $attempt failed (robot TF missing)"
+  else
+    echo "      attempt $attempt failed (unpause/render check)"
   fi
-  echo "      attempt $attempt failed (unpause/render check)"
   cleanup_sim_only
 done
 
@@ -135,8 +140,9 @@ for _ in $(seq 1 120); do
   sleep 1
 done
 if [ "$action_ok" -ne 1 ]; then
-  echo "[ERROR] Nav2 navigate_to_pose action did not appear."
+  echo "[ERROR] Nav2 navigate_to_pose action did not appear; cleaning up."
   tail -15 "$NAV_LOG" 2>/dev/null
+  cleanup_all
   exit 1
 fi
 echo "[navigation action ready]"
@@ -148,13 +154,15 @@ if /usr/bin/python3 /home/dai/navigation_task/scripts/wait_for_localization.py \
   WLOG=$(cat /tmp/new_localization_wait.log)
   echo "$WLOG"
   if ! echo "$WLOG" | grep -q 'localization ready'; then
-    echo "[ERROR] localization not ready."
+    echo "[ERROR] localization not ready; cleaning up."
     tail -10 "$NAV_LOG" 2>/dev/null
+    cleanup_all
     exit 1
   fi
 else
-  echo "[ERROR] wait_for_localization.py failed."
+  echo "[ERROR] wait_for_localization.py failed; cleaning up."
   cat /tmp/new_localization_wait.log 2>/dev/null
+  cleanup_all
   exit 1
 fi
 
