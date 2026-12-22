@@ -54,7 +54,7 @@ for arg in "$@"; do
 done
 
 cleanup_all
-rm -f "$SIM_LOG" "$NAV_LOG" "$UNPAUSE_LOG" /tmp/new_sim.pid /tmp/new_nav.pid
+rm -f "$SIM_LOG" "$NAV_LOG" "$UNPAUSE_LOG" /tmp/new_sim.pid /tmp/new_nav.pid /tmp/new_rviz.pid
 
 echo "[1/4] starting Gazebo simulation ..."
 sim_ok=0
@@ -138,8 +138,10 @@ echo "[sensor ready] [sim alive] [unpaused]"
 
 echo "[2/4] starting Nav2 navigation stack ..."
 rm -f "$NAV_LOG"
+# RViz is launched separately below so closing/crashing RViz cannot shut down
+# the whole navigation launch (upstream rviz_launch.py emits Shutdown on exit).
 nohup ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py \
-  world:=rmuc_2025 slam:=False use_rviz:=$USE_RVIZ > "$NAV_LOG" 2>&1 &
+  world:=rmuc_2025 slam:=False use_rviz:=False > "$NAV_LOG" 2>&1 &
 NAV_PID=$!
 echo "$NAV_PID" > /tmp/new_nav.pid
 
@@ -176,6 +178,34 @@ else
   cat /tmp/new_localization_wait.log 2>/dev/null
   cleanup_all
   exit 1
+fi
+
+echo "[4/4] checking nav nodes and spin parameter ..."
+spin_ok=0
+for _ in $(seq 1 10); do
+  spin_val=$(timeout 5 ros2 param get /red_standard_robot1/fake_vel_transform init_spin_speed 2>/dev/null || true)
+  if echo "$spin_val" | grep -q '0\.0'; then
+    spin_ok=1
+    break
+  fi
+  sleep 1
+done
+if [ "$spin_ok" -ne 1 ]; then
+  echo "[ERROR] fake_vel_transform node missing or init_spin_speed != 0.0."
+  echo "        last param output: ${spin_val:-<empty>}"
+  tail -10 "$NAV_LOG" 2>/dev/null
+  cleanup_all
+  exit 1
+fi
+echo "      fake_vel_transform init_spin_speed = 0.0"
+
+if [ "$USE_RVIZ" = "True" ]; then
+  echo "[info] starting RViz (independent from Nav2 launch) ..."
+  nohup ros2 launch pb2025_nav_bringup rviz_launch.py \
+    namespace:=red_standard_robot1 > /tmp/new_rviz.log 2>&1 &
+  echo $! > /tmp/new_rviz.pid
+  sleep 3
+  echo "      RViz log: /tmp/new_rviz.log"
 fi
 
 echo "[4/4] stack is running. Keep this terminal open."
