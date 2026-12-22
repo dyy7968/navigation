@@ -37,11 +37,19 @@ cleanup_sim_only() {
   sleep 2
 }
 
-if [ "${1:-}" = "--stop" ]; then
-  cleanup_all
-  echo "simulation/navigation processes stopped."
-  exit 0
-fi
+USE_RVIZ=False
+for arg in "$@"; do
+  case "$arg" in
+    --stop)
+      cleanup_all
+      echo "simulation/navigation processes stopped."
+      exit 0
+      ;;
+    --rviz)
+      USE_RVIZ=True
+      ;;
+  esac
+done
 
 cleanup_all
 rm -f "$SIM_LOG" "$NAV_LOG" "$UNPAUSE_LOG" /tmp/new_sim.pid /tmp/new_nav.pid
@@ -112,7 +120,7 @@ echo "[sensor ready] [sim alive] [unpaused]"
 echo "[2/4] starting Nav2 navigation stack ..."
 rm -f "$NAV_LOG"
 nohup ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py \
-  world:=rmuc_2025 slam:=False use_rviz:=False > "$NAV_LOG" 2>&1 &
+  world:=rmuc_2025 slam:=False use_rviz:=$USE_RVIZ > "$NAV_LOG" 2>&1 &
 NAV_PID=$!
 echo "$NAV_PID" > /tmp/new_nav.pid
 
