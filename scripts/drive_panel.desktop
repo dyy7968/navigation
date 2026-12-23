@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=机器人驾驶面板
+Comment=鼠标操控小车（直连 cmd_vel，绕过 Nav2）
+Exec=/home/dai/navigation_task/scripts/launch_drive_panel.sh
+Path=/home/dai/navigation_task/scripts
+Terminal=false
+Categories=Utility;Education;

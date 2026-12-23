@@ -7,12 +7,12 @@
   "goal_frame": "map",
   "measured_frame": "gimbal_yaw_fake",
   "stop_pose": [
-    3.5032028543667755,
-    -4.001765434788874,
-    0.0017784289842467935
+    3.589242675657214,
+    -3.972037588991301,
+    -0.02529476617528531
   ],
-  "position_error_m": 0.1379,
-  "yaw_error_rad": 0.0018,
-  "elapsed_s": 21.852,
+  "position_error_m": 0.1284,
+  "yaw_error_rad": 0.0253,
+  "elapsed_s": 21.924,
   "result": "SUCCEEDED"
 }

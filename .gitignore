@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.bak_*
+*.bak
+.DS_Store
+*.swp

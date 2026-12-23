@@ -34,7 +34,14 @@ index 2894c50..feadc2e 100644
      ang_bottom: 7.0
      ang_res_y: 1.84375  # (7+52) / 32
  
-@@ -345,7 +345,7 @@ controller_server:
+@@ -341,32 +341,32 @@ controller_server:
+     progress_checker:
+       plugin: "nav2_controller::SimpleProgressChecker"
+-      required_movement_radius: 0.5
++      required_movement_radius: 0.15  # [CPU-sw-render tune] was 0.5
+-      movement_time_allowance: 10.0
++      movement_time_allowance: 20.0  # [CPU-sw-render tune] was 10.0
+     general_goal_checker:
        stateful: True
        plugin: "nav2_controller::SimpleGoalChecker"
        xy_goal_tolerance: 0.15
@@ -43,7 +50,19 @@ index 2894c50..feadc2e 100644
      FollowPath:
        plugin: "pb_omni_pid_pursuit_controller::OmniPidPursuitController"
        translation_kp: 3.0
-@@ -365,10 +365,10 @@ controller_server:
+       translation_ki: 0.1
+       translation_kd: 0.3
+       enable_rotation: false
+       rotation_kp: 3.0
+       rotation_ki: 0.1
+       rotation_kd: 0.3
+       transform_tolerance: 0.1
+       min_max_sum_error: 1.0
+       lookahead_dist: 2.0
+       use_velocity_scaled_lookahead_dist: true
+       lookahead_time: 1.0
+       min_lookahead_dist: 0.5
+       max_lookahead_dist: 1.0
        use_interpolation: false
        use_rotate_to_heading: false
        use_rotate_to_heading_treshold: 0.1
@@ -53,9 +72,6 @@ index 2894c50..feadc2e 100644
        v_linear_min: -2.5
 -      v_linear_max: 2.5
 +      v_linear_max: 0.5
-       v_angular_min: -3.0
-       v_angular_max: 3.0
-       curvature_min: 0.4                                # 低曲率阈值，低于此值不减速。
 diff --git a/rmu_gazebo_simulator/scripts/referee_system/simple_competition_1v1.py b/rmu_gazebo_simulator/scripts/referee_system/simple_competition_1v1.py
 index 70d48a5..3803237 100755
 --- a/rmu_gazebo_simulator/scripts/referee_system/simple_competition_1v1.py

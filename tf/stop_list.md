@@ -2,8 +2,8 @@
 
 ## 修改前后对比
 
-- 修改前 TF 树：`tf/before.txt`（27 条边）
-- 修改后 TF 树：`tf/after.txt`（25 条边）
+- 修改前 TF 树：`tf/before.txt`（26 条边）
+- 修改后 TF 树：`tf/after.txt`（24 条边）
 - 修改方式：在 `pb2025_robot_description/resource/xmacro/simulation_robot.sdf.xmacro`
   中注释掉 `industrial_camera` 的 `xmacro_block`，重新编译 `pb2025_robot_description`。
   该 SDF 会经 `sdformat_tools.UrdfGenerator` 转成 URDF 交给 `robot_state_publisher`，
