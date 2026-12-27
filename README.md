@@ -415,3 +415,9 @@ front_industrial_camera -> front_industrial_camera_optical_frame static
   ros2 run tf2_ros tf2_echo map gimbal_yaw_fake
   ros2 run tf2_ros tf2_echo map base_footprint
   ```
+
+### 虚拟摇杆全向模式（2026-12-27）
+- `drive_panel.py` 默认摇杆模式为 **全向移动（omni）**：拖动方向 = 车体系平移方向（上=前进、右=右移、右上=右前斜移、下=后退…），拖动幅度按比例决定速度（最大为"前进速度"滑块值），松开即停；摇杆盘新增 8 方向刻度与"前"字提示。
+- 保留可切换的 **前进+转向（turn）** 旧模式（上/下=前进后退，左/右=转向），通过摇杆下方单选切换；左右转也可用 `↶ 左转 / ↷ 右转` 按钮（按住）。
+- 斜向方向按钮同步改为全向平移：`↖ 左前=(+x,+y)`、`↗ 右前=(+x,-y)`、`↘ 右后=(-x,-y)`，斜向速度模长已归一化不超过"前进速度"。
+- 云台偏角补偿（`--frame body`，默认）不变：前进/斜移始终相对车头方向，与云台偏角无关。
