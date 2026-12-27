@@ -398,3 +398,20 @@ front_industrial_camera -> front_industrial_camera_optical_frame static
 - **修复**：`drive_panel.py` 与 `teleop_wasd.py` 均订阅 `/<ns>/joint_states` 实时算 `cur_yaw_`，默认 `--frame body` 做逆向旋转补偿 `v_cmd = R(-cur_yaw_) * v_body`，使前进严格沿车头；面板提供"前进参考：车头/云台"单选可切换，状态行显示云台偏角。`--frame gimbal` 可退回 raw 模式。数学已验证（云台 +90° 前进仍沿车头 x）。
 - **桌面图标无响应修复**：`.desktop` 的 `Exec` 原先内嵌 `bash -c 'source ...; ...'` 引号嵌套，桌面启动器解析易失败；改为独立启动脚本 `scripts/launch_drive_panel.sh`（含全部环境变量与 `/tmp/drive_panel.log` 日志），`.desktop` 的 `Exec` 直接指向它。已重新部署到 `~/桌面/机器人驾驶面板.desktop` 并 `trusted=true`。
 - 兜底启动：若双击仍无反应，按 `Alt+F2` 输入 `/home/dai/navigation_task/scripts/launch_drive_panel.sh`，或终端直接执行该脚本；排错看 `/tmp/drive_panel.log`。
+
+## 实时误差查看（2026-12-27）
+- 脚本：`scripts/error_monitor.py`，读取 `/<ns>/tf` 与 `/<ns>/tf_static`，实时打印 `map` 系下实际位姿与目标位姿的误差。
+- 位置误差 = 欧氏距离，测量帧 `map -> gimbal_yaw_fake`（与 `send_goal.py` 的 `position_error_m` 一致）。
+- 朝向误差分别显示：`nav_yaw`（`map -> gimbal_yaw_fake`，Nav2 测量帧，对应 `send_goal.py` 的 `yaw_error_rad`）与 `car_head`（`map -> base_footprint`，真实车头朝向，对应 `rotate_in_place.py` 的 `yaw_error_deg`）。云台有偏角时两者不同。
+- 用法（在栈运行时，你自己的终端）：
+  ```bash
+  /usr/bin/python3 ~/navigation_task/scripts/error_monitor.py \
+    --namespace red_standard_robot1 --x 3.6 --y -4.1 --yaw 0.0
+  ```
+  参数：`--yaw`（弧度）、`--rate`（默认 5 Hz）、`--duration`（0=持续到 Ctrl+C）、`--tolerance-m`（默认 0.15）、`--tolerance-deg`（默认 20）。
+- 输出示例：`t=  12.3s pos=( +3.589, -3.972) err_pos=0.128m nav_yaw=  -1.4deg err=  +1.4deg | car_head= -42.5deg err= +42.5deg OK`
+- 事后查看：`records/*.json` 中的 `stop_pose`、`position_error_m`、`yaw_error_rad`（旋转脚本为 `yaw_error_deg`）；`tf2_echo` 可直接看原始变换：
+  ```bash
+  ros2 run tf2_ros tf2_echo map gimbal_yaw_fake
+  ros2 run tf2_ros tf2_echo map base_footprint
+  ```
