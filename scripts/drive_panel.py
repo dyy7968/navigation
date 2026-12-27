@@ -17,11 +17,8 @@ Frame handling (important):
   Use --frame gimbal to disable compensation (drive along gimbal direction).
 
 Controls (mouse only, no terminal needed while driving):
-  - Virtual joystick (default mode "全向移动"): where you drag is where the
-    car goes. Drag direction = body-frame translation direction (up = forward,
-    right = strafe right, diagonal = diagonal strafe), drag distance = speed.
-    Release to stop. An alternative "前进+转向" mode keeps the old behavior
-    (up/down = forward/back, left/right = turn).
+  - Virtual joystick: drag the knob to drive (vertical = forward/back,
+    horizontal = turn left/right or strafe depending on mode). Release to stop.
   - Direction buttons: press and hold to move, release to stop.
   - STOP button: instant emergency stop.
 """
@@ -42,7 +39,7 @@ class DrivePanel:
         self.ns = args.namespace.strip("/")
         self.speed = args.speed
         self.turn = args.turn
-        self.mode = "omni"           # joystick mode: "omni" (drag direction = move direction) or "turn"
+        self.mode = "turn"           # joystick horizontal: "turn" or "strafe"
         self.frame = args.frame      # "body" (car head) or "gimbal"
         self.cur_yaw = 0.0           # gimbal yaw relative to chassis (rad)
         self.got_joint = False
@@ -112,7 +109,7 @@ class DrivePanel:
         left = tk.Frame(body, bg="#1e1e24")
         left.pack(side="left", padx=(0, 16))
 
-        tk.Label(left, text="虚拟摇杆（按住拖动，拖向哪就往哪走）", fg="#c9d1d9",
+        tk.Label(left, text="虚拟摇杆（按住拖动）", fg="#c9d1d9",
                  bg="#1e1e24", font=("Sans", 10)).pack()
 
         self.joy_size = 210
@@ -130,14 +127,14 @@ class DrivePanel:
 
         mode_row = tk.Frame(left, bg="#1e1e24")
         mode_row.pack(fill="x")
-        tk.Label(mode_row, text="摇杆模式:", fg="#9aa0b0",
+        tk.Label(mode_row, text="左右方向:", fg="#9aa0b0",
                  bg="#1e1e24", font=("Sans", 9)).pack(side="left")
-        self.mode_var = tk.StringVar(value="omni")
-        tk.Radiobutton(mode_row, text="全向移动", variable=self.mode_var, value="omni",
-                       command=self._on_mode, fg="#7ee787", bg="#1e1e24",
+        self.mode_var = tk.StringVar(value="turn")
+        tk.Radiobutton(mode_row, text="转向", variable=self.mode_var, value="turn",
+                       command=self._on_mode, fg="#c9d1d9", bg="#1e1e24",
                        selectcolor="#3a3a48", activebackground="#1e1e24",
                        activeforeground="#ffffff").pack(side="left", padx=4)
-        tk.Radiobutton(mode_row, text="前进+转向", variable=self.mode_var, value="turn",
+        tk.Radiobutton(mode_row, text="横移", variable=self.mode_var, value="strafe",
                        command=self._on_mode, fg="#c9d1d9", bg="#1e1e24",
                        selectcolor="#3a3a48", activebackground="#1e1e24",
                        activeforeground="#ffffff").pack(side="left")
@@ -167,15 +164,15 @@ class DrivePanel:
         grid = tk.Frame(right, bg="#1e1e24")
         grid.pack(pady=6)
 
-        self._mk_button(grid, "↖ 左前", 0, 0, (1, 1, 0))
+        self._mk_button(grid, "↖ 左前", 0, 0, (1, 0, -1))
         self._mk_button(grid, "↑ 前进", 0, 1, (1, 0, 0))
-        self._mk_button(grid, "↗ 右前", 0, 2, (1, -1, 0))
+        self._mk_button(grid, "↗ 右前", 0, 2, (1, 0, 1))
         self._mk_button(grid, "↶ 左转", 1, 0, (0, 0, 1))
         self._mk_button(grid, "← 左移", 1, 1, (0, 1, 0))
         self._mk_button(grid, "↷ 右转", 1, 2, (0, 0, -1))
         self._mk_button(grid, "↓ 后退", 2, 0, (-1, 0, 0))
         self._mk_button(grid, "→ 右移", 2, 1, (0, -1, 0))
-        self._mk_button(grid, "↘ 右后", 2, 2, (-1, -1, 0))
+        self._mk_button(grid, "↘ 右后", 2, 2, (-1, 0, -1))
 
         stop = tk.Button(
             right, text="■  急停 / STOP", bg="#c0392b", fg="#ffffff",
@@ -205,7 +202,7 @@ class DrivePanel:
 
         hint = tk.Label(
             self.root,
-            text="松开鼠标即停 · 摇杆拖向哪就朝哪平移 · 关闭窗口自动停车 · 需先运行 start_manual_only.sh（无 Nav2 抢占）",
+            text="松开鼠标即停 · 关闭窗口自动停车 · 需先运行 start_manual_only.sh（无 Nav2 抢占）",
             fg="#7d8590", bg="#1e1e24", font=("Sans", 8)
         )
         hint.pack(pady=(6, 8))
@@ -230,15 +227,8 @@ class DrivePanel:
         c.delete("all")
         cx, cy, r = self.cx, self.cy, self.joy_r
         c.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#333340", outline="#555568", width=2)
-        # 8 direction ticks so the drag direction reads clearly
-        for i in range(8):
-            ang = math.radians(i * 45)
-            x0 = cx + (r - 12) * math.cos(ang)
-            y0 = cy - (r - 12) * math.sin(ang)
-            x1 = cx + r * math.cos(ang)
-            y1 = cy - r * math.sin(ang)
-            c.create_line(x0, y0, x1, y1, fill="#5c5c72")
-        c.create_text(cx, cy - r + 20, text="前", fill="#8b93a7", font=("Sans", 8))
+        c.create_line(cx - r, cy, cx + r, cy, fill="#4a4a5a")
+        c.create_line(cx, cy - r, cx, cy + r, fill="#4a4a5a")
         kx = cx + nx * r
         ky = cy - ny * r
         c.create_oval(kx - 22, ky - 22, kx + 22, ky + 22,
@@ -258,15 +248,13 @@ class DrivePanel:
         self._draw_joystick(nx, ny)
         speed = self.speed_scale.get()
         turn = self.turn_scale.get()
-        if self.mode == "omni":
-            # drag direction = travel direction in the body frame (omni chassis)
-            lx = ny * speed        # up = forward, down = backward
-            ly = -nx * speed       # right = strafe right, left = strafe left
-            az = 0.0
+        lx = ny * speed
+        ly = 0.0
+        az = 0.0
+        if self.mode == "turn":
+            az = -nx * turn  # drag right -> clockwise (negative yaw)
         else:
-            lx = ny * speed        # up/down = forward/backward
-            ly = 0.0
-            az = -nx * turn        # left/right = turn
+            ly = -nx * speed
         self.joy = (lx, ly, az)
         self.joy_active = True
 
@@ -294,10 +282,6 @@ class DrivePanel:
     # ---------- Button handlers ----------
     def _set_held(self, vec):
         mx, my, mz = vec
-        mag = math.hypot(mx, my)
-        if mag > 1.0:  # diagonal buttons: keep resultant speed <= max speed
-            mx /= mag
-            my /= mag
         speed = self.speed_scale.get()
         turn = self.turn_scale.get()
         self.held = (mx * speed, my * speed, mz * turn)
