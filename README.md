@@ -106,7 +106,17 @@ free_thresh: 0.25
 
 ## 3. 启动与运行命令
 
-同一终端会话内启动仿真、导航与客户端（避免跨会话 DDS 收不到数据）：
+**推荐：用一键脚本启动**（内部已设置全部环境变量、清理残留进程、启动 Gazebo 并重试、解暂停世界、启动 Nav2、等待定位收敛、校验 `/clock`/TF/`init_spin_speed`）。在同一终端会话执行，看到 `[4/4] stack is running` 即就绪：
+
+```bash
+~/navigation_task/scripts/start_task_new_stack.sh
+```
+
+加 `--rviz` 可同时打开 RViz（独立进程，关闭不影响 Nav2）；停止用 `~/navigation_task/scripts/start_task_new_stack.sh --stop`。
+
+> **为什么不建议直接跑下面这两条裸 `ros2 launch`**：Gazebo 世界默认处于暂停状态，若不执行解暂停，`/clock` 不推进，就会出现 `small_gicp_relocalization: No accumulated points to process.` 与 `Timed out waiting for transform from gimbal_yaw_fake to odom ... Tf has two or more unconnected trees` 反复刷屏（定位收不到点云、动态 TF 断链）。同时两个 launch 并发启动且有残留进程时容易触发 `rmua19_robot_base ... exit code -11` 崩溃。一键脚本已规避这些问题。
+
+若确需手动分步启动，必须**在世界起来后补一条解暂停命令**（否则 `/clock` 不动、TF 断链），并确保已先执行 `start_task_new_stack.sh --stop` 清场：
 
 ```bash
 export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
@@ -116,10 +126,10 @@ export PYTHONPATH=/home/dai/ros_ws/src/xmacro:/home/dai/ros_ws/src/sdformat_tool
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 source /opt/ros/humble/setup.bash
 source /home/dai/ros_ws/install/setup.bash
-
 ros2 launch rmu_gazebo_simulator bringup_sim.launch.py &
-ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py \
-  world:=rmuc_2025 slam:=False use_rviz:=False &
+# 等 Gazebo 出现 "OK creation of entity" 后解暂停世界：
+ign service -s /world/default/control --reqtype ignition.msgs.WorldControl --reptype ignition.msgs.Boolean --timeout 30000 --req 'pause: false'
+ros2 launch pb2025_nav_bringup rm_navigation_simulation_launch.py world:=rmuc_2025 slam:=False use_rviz:=False &
 ```
 
 ### 任务一（单点导航）
