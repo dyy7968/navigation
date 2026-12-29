@@ -295,7 +295,6 @@ front_industrial_camera -> front_industrial_camera_optical_frame static
 │   ├── wait_for_localization.py  # 等待定位收敛
 │   ├── tf_utils.py               # 命名空间 TF 监听工具
 │   ├── rotate_in_place.py        # 原地转车头（闭环 cmd_vel.angular.z）
-│   ├── teleop_wasd.py            # WASD 键盘直接驾驶
 │   ├── drive_panel.py            # 图形化鼠标驾驶面板（tkinter，含车头方向补偿）
 │   ├── drive_panel.desktop       # 桌面启动图标模板
 │   ├── launch_drive_panel.sh     # 桌面图标启动脚本
@@ -367,19 +366,6 @@ front_industrial_camera -> front_industrial_camera_optical_frame static
   ```
 - 主要参数：`--delta-deg` / `--yaw-deg`（二选一，度）、`--max-angular`（默认 0.6 rad/s）、`--kp`（2.0）、`--tolerance-deg`（3.0）、`--timeout`（30 s）、`--target-frame`/`--source-frame`（默认 `map`/`base_footprint`）。
 
-## WASD 键盘直接驾驶脚本（2026-12-23）
-- `scripts/teleop_wasd.py`：替代原版 `teleop_twist_keyboard`（其键位硬编码无法配置），直接发布 `/<namespace>/cmd_vel` 绕过 Nav2。
-- 键位：`W/S` 前进/后退、`A/D` 左转/右转、`Q/E` 左右横移、`Space`/`k` 停车、`+`/`-` 调速、`Ctrl+C` 退出。按一次保持移动，需手动停车。
-- 安全保护：`--idle-stop`（默认 3 s）无按键自动归零停车，退出时连发零速，避免底盘无超时保护而一直撞墙。
-- 用法（需交互式终端，先 source ROS，且确保 Nav2 未占用 `cmd_vel`）：
-  ```bash
-  source /opt/ros/humble/setup.bash
-  /usr/bin/python3 ~/navigation_task/scripts/teleop_wasd.py \
-    --namespace red_standard_robot1 --speed 0.3 --turn 0.5
-  ```
-- 可选参数：`--speed`（0.3 m/s）、`--turn`（0.5 rad/s）、`--idle-stop`（3 s，0=关闭）、`--rate`（20 Hz）。
-- 重要：Nav2 运行时 `velocity_smoother`（20 Hz）经 `fake_vel_transform` 持续向 `/<ns>/cmd_vel` 发零速，会覆盖 WASD 指令。手动驾驶前须切到"仅仿真"模式：`scripts/start_manual_only.sh`（停全栈 → 只起 `bringup_sim.launch.py` → 解暂停 → 校验 `/clock`），再在另一终端跑 `teleop_wasd.py`；恢复导航模式用 `start_task_new_stack.sh --rviz`。
-
 ## 图形化驾驶面板（2026-12-23，无需回到终端）
 - `scripts/drive_panel.py`：tkinter 图形窗口，鼠标操控 `/<namespace>/cmd_vel`（绕过 Nav2），开箱即用无需额外装包（`python3-tk` 已装）。
 - 交互：左侧虚拟摇杆（按住拖动，松开即停；左右方向可切换"转向/横移"），右侧 9 个方向按钮（按住移动、松开即停）+ 大红急停键 + 前进/转向速度滑块；窗口失焦/关闭自动发零速停车。
@@ -395,7 +381,7 @@ front_industrial_camera -> front_industrial_camera_optical_frame static
 ### 车头方向补偿 & 桌面图标修复（2026-12-23 晚）
 - **方向问题根因**：`robot_base` 的 `ChassisController::update()` 把收到的 `cmd_vel.linear.x/y` 当作**云台坐标系**速度，再按 `cur_yaw_`（= `gimbal_yaw_odom_joint + gimbal_yaw_joint`，云台相对车头的夹角）旋转到车体系：
   `v_body = R(+cur_yaw_) * v_cmd`。因此直发 `linear.x` 会沿云台"正前方"走，而不是车头方向。
-- **修复**：`drive_panel.py` 与 `teleop_wasd.py` 均订阅 `/<ns>/joint_states` 实时算 `cur_yaw_`，默认 `--frame body` 做逆向旋转补偿 `v_cmd = R(-cur_yaw_) * v_body`，使前进严格沿车头；面板提供"前进参考：车头/云台"单选可切换，状态行显示云台偏角。`--frame gimbal` 可退回 raw 模式。数学已验证（云台 +90° 前进仍沿车头 x）。
+- **修复**：`drive_panel.py` 订阅 `/<ns>/joint_states` 实时算 `cur_yaw_`，默认 `--frame body` 做逆向旋转补偿 `v_cmd = R(-cur_yaw_) * v_body`，使前进严格沿车头；面板提供"前进参考：车头/云台"单选可切换，状态行显示云台偏角。`--frame gimbal` 可退回 raw 模式。数学已验证（云台 +90° 前进仍沿车头 x）。
 - **桌面图标无响应修复**：`.desktop` 的 `Exec` 原先内嵌 `bash -c 'source ...; ...'` 引号嵌套，桌面启动器解析易失败；改为独立启动脚本 `scripts/launch_drive_panel.sh`（含全部环境变量与 `/tmp/drive_panel.log` 日志），`.desktop` 的 `Exec` 直接指向它。已重新部署到 `~/桌面/机器人驾驶面板.desktop` 并 `trusted=true`。
 - 兜底启动：若双击仍无反应，按 `Alt+F2` 输入 `/home/dai/navigation_task/scripts/launch_drive_panel.sh`，或终端直接执行该脚本；排错看 `/tmp/drive_panel.log`。
 

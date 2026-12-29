@@ -1,10 +1,10 @@
 #!/bin/bash
 # Switch to manual-driving mode: stop the full nav stack, start Gazebo + robot_base
 # + referee ONLY (no Nav2), and unpause. With Nav2 down, velocity_smoother no longer
-# publishes zero Twist to /red_standard_robot1/cmd_vel, so teleop_wasd.py works.
+# publishes zero Twist to /red_standard_robot1/cmd_vel, so the drive panel works.
 #
 # Run this in YOUR OWN interactive terminal so ROS 2 DDS discovery is shared with
-# the WASD terminal. Then in a second terminal run teleop_wasd.py.
+# the drive panel. Then launch the graphical drive panel (desktop icon or drive_panel.py).
 
 export PATH=/usr/bin:/bin:/opt/ros/humble/bin:$PATH
 export DISPLAY=:0
@@ -67,8 +67,7 @@ echo "[3/3] checking /clock ..."
 
 echo ""
 echo "READY: Gazebo + robot_base only (Nav2 stopped, cmd_vel is uncontended)."
-echo "In a SECOND terminal run:"
-echo "  source /opt/ros/humble/setup.bash"
-echo "  /usr/bin/python3 ~/navigation_task/scripts/teleop_wasd.py --namespace red_standard_robot1 --speed 0.3 --turn 0.5"
+echo "Then open the graphical drive panel (double-click desktop icon), or run:"
+echo "  /usr/bin/python3 ~/navigation_task/scripts/drive_panel.py --namespace red_standard_robot1 --speed 0.3 --turn 0.5"
 echo ""
 echo "To return to Nav2 navigation mode: ~/navigation_task/scripts/start_task_new_stack.sh --rviz"
